@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+source "mm/xiaomi_mm/dynamic_readahead/Kconfig"
