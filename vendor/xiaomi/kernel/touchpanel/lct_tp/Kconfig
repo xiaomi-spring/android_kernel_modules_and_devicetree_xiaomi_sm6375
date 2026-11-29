@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config TOUCHPANEL_LCT_TOUCH
+	tristate "Longcheer touch interface"
+	depends on PROC_FS
+	depends on m
+	default m if ARCH_BLAIR
