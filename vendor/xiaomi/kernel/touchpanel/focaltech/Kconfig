@@ -12,5 +12,4 @@ config TOUCHSCREEN_FT8725
 config TOUCHPANEL_FOCALTECH
 	tristate "FocalTech touchscreen"
 	depends on SPI && INPUT && QCOM_PANEL_EVENT_NOTIFIER
-	depends on m
-	default m if ARCH_BLAIR
+	default n

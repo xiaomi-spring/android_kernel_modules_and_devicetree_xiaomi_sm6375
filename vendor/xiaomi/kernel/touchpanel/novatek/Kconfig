@@ -13,5 +13,4 @@ config TOUCHSCREEN_NT36672C_SPI
 config TOUCHPANEL_NOVATEK
 	tristate "Novatek touchscreen"
 	depends on SPI && INPUT && QCOM_PANEL_EVENT_NOTIFIER
-	depends on m
-	default m if ARCH_BLAIR
+	default n

@@ -39,6 +39,11 @@ endif
 ifeq ($(CONFIG_ARCH_BLAIR), y)
         include $(TOUCH_ROOT)/config/gki_blairtouch.conf
         LINUX_INC += -include $(TOUCH_ROOT)/config/gki_blairtouchconf.h
+
+		ifneq ($(CONFIG_MI_TOUCH)$(CONFIG_TOUCHPANEL_LCT_TOUCH)$(CONFIG_TOUCHPANEL_FOCALTECH)$(CONFIG_TOUCHPANEL_NOVATEK),)
+			subdir-ccflags-y += -include $(TOUCH_ROOT)/config/gki_blairtouchconf.h
+			obj-m += xiaomi/
+		endif
 endif
 
 ifeq ($(CONFIG_ARCH_CROW), y)

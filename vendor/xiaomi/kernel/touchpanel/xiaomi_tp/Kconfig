@@ -2,5 +2,5 @@
 
 config MI_TOUCH
 	tristate "Xiaomi touch interface"
-	depends on INPUT && PROC_FS && MIEV && m
-	default m if ARCH_BLAIR
+	depends on INPUT && PROC_FS && MIEV
+	default n

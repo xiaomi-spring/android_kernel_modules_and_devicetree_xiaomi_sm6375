@@ -1,6 +1,7 @@
 
 KBUILD_OPTIONS+= TOUCH_ROOT=$(KERNEL_SRC)/$(M)
 KBUILD_OPTIONS += MODNAME?=touch_dlkm
+KBUILD_OPTIONS += KBUILD_EXTRA_SYMBOLS="$(M)/../display-drivers/Module.symvers"
 
 all:
 	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
