@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config MI_THERMAL_INTERFACE
+	tristate "xiaomi thermal control interface"
+    default n
+	help
+	  Xiaomi thermal_message sysfs interface and CPU frequency throttling hooks for mi_thermald.

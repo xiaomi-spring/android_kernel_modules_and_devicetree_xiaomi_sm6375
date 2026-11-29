@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config KSHRINK_SLABD
+	tristate "asynchronous slab shrinking via kshrink_slabd"
+	depends on ANDROID_VENDOR_HOOKS
+	help
+	  offload slab shrinking to a background kthread on non-prime CPUs
+	  to reduce allocation latency during memory pressure.

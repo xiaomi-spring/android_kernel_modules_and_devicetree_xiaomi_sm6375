@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config MI_BINDER_PRIO
+	tristate "xiaomi RT priority boosting for critical android binder transactions"
+	depends on ANDROID_BINDER_IPC && ANDROID_VENDOR_HOOKS
+    default n
+	help
+	  boosts binder thread priority to SCHED_FIFO for latency-sensitive
+	  UI, launcher, SystemUI, SurfaceFlinger, and camera IPC calls using
+	  android vendor hooks.

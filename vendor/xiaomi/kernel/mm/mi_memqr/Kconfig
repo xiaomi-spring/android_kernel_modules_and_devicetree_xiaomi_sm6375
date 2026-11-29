@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config MI_MEMQR
+	tristate "mi quick reclaim policy"
+	default n
+	help
+	  This driver reduces UI stutter and allocation latency during memory pressure by forcing a fast-path memory reclaim for foreground apps, system processes, and kswapd.

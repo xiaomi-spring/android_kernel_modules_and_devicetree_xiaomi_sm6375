@@ -5,6 +5,3 @@ GCOV_PROFILE := y
 LINUXINCLUDE += -I$(srctree)/
 
 obj-$(CONFIG_OPLUS_FEATURE_DYNAMIC_READAHEAD) += dynamic_readahead.o
-
-dynamic_readahead-y := dynamic_readahead.o
-

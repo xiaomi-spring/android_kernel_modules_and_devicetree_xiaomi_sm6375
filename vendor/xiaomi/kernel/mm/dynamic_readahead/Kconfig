@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
 config OPLUS_FEATURE_DYNAMIC_READAHEAD
 	tristate "dynamic pagecache readahead"
 	default n

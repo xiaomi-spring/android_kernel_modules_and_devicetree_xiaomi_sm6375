@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config TOUCHPANEL_MI
+	bool "config xiaomi kernel touchpanel feature"
+	default y
+	help
+	  define this config to add xiaomi kernel touchpanel feature
+
+source "drivers/input/touchscreen/xiaomi_touchscreen/focaltech/Kconfig"
+source "drivers/input/touchscreen/xiaomi_touchscreen/lct_tp/Kconfig"
+source "drivers/input/touchscreen/xiaomi_touchscreen/novatek/Kconfig"
+source "drivers/input/touchscreen/xiaomi_touchscreen/xiaomi_tp/Kconfig"

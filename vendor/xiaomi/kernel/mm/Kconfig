@@ -1,3 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+config MI_FEATURE_PERFORMANCE_MM
+	bool "config xiaomi kernel mm feature"
+	default y
+	help
+	  define this config to add xiaomi kernel mm feature
+
 source "mm/xiaomi_mm/dynamic_readahead/Kconfig"
+source "mm/xiaomi_mm/mi_memqr/Kconfig"
+source "mm/xiaomi_mm/mi_rmap_efficiency/Kconfig"
+source "mm/xiaomi_mm/async_reclaim_opt/kshrink_slabd/Kconfig"
+source "mm/xiaomi_mm/async_reclaim_opt/mi_async_reclaim/Kconfig"

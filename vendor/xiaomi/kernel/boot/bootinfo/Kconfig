@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config MI_BOOTINFO
+	tristate "show bootloader log"
+	default n
+	help
+	  show bootloader log in kernel
