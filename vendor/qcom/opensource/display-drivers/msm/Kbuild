@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 KDIR := $(TOP)/kernel_platform/msm-kernel
+DISPLAY_ROOT ?= $(srctree)/techpack/display/display-drivers
+KERNEL_SRC ?= $(srctree)
+KERNEL_ROOT ?= $(srctree)
 
 ifeq ($(CONFIG_ARCH_WAIPIO), y)
 ifeq ($(CONFIG_ARCH_QTI_VM), y)
@@ -27,10 +30,23 @@ ifeq ($(CONFIG_ARCH_PARROT), y)
 	LINUX_INC +=	-include $(DISPLAY_ROOT)/config/gki_parrotdispconf.h
 endif
 
+ifeq ($(CONFIG_ARCH_PITTI), y)
+	include $(DISPLAY_ROOT)/config/gki_pittidisp.conf
+	LINUX_INC +=	-include $(DISPLAY_ROOT)/config/gki_pittidispconf.h
+endif
+
+ifeq ($(CONFIG_ARCH_NIOBE), y)
+	include $(DISPLAY_ROOT)/config/gki_niobedisp.conf
+	LINUX_INC +=	-include $(DISPLAY_ROOT)/config/gki_niobedispconf.h
+endif
+
 ifeq ($(CONFIG_ARCH_PINEAPPLE), y)
 ifeq ($(CONFIG_ARCH_QTI_VM), y)
     include $(DISPLAY_ROOT)/config/gki_pineappledisptui.conf
     LINUX_INC += -include $(DISPLAY_ROOT)/config/gki_pineappledisptuiconf.h
+else ifeq ($(BOARD_PLATFORM), volcano)
+    include $(DISPLAY_ROOT)/config/gki_volcanodisp.conf
+    LINUX_INC += -include $(DISPLAY_ROOT)/config/gki_volcanodispconf.h
 else
 	include $(DISPLAY_ROOT)/config/gki_pineappledisp.conf
 	LINUX_INC += -include $(DISPLAY_ROOT)/config/gki_pineappledispconf.h
@@ -251,6 +267,7 @@ msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/dsi_phy.o \
 				 dsi/dsi_drm.o \
 				 dsi/dsi_display.o \
 				 dsi/dsi_panel.o \
+				 dsi/lcd_bias.o \
 				 dsi/dsi_clk_manager.o \
 				 dsi/dsi_display_test.o
 

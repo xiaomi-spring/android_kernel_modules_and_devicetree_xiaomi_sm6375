@@ -9335,7 +9335,7 @@ module_param_string(dsi_display1, dsi_display_secondary, MAX_CMDLINE_PARAM_LEN,
 MODULE_PARM_DESC(dsi_display1,
 	"msm_drm.dsi_display1=<display node>:<configX> where <display node> is 'secondary dsi display node name' and <configX> where x represents index in the topology list");
 #ifdef CONFIG_MI_DISP_ERPPANEL_INFO
-module_param_string(erppanel, erppanel_info, MAX_CMDLINE_PARAM_LEN, 0600);
+module_param_string(erppanel, erppanel_info, sizeof(erppanel_info), 0600);
 MODULE_PARM_DESC(erppanel, "erppanel");
 #endif
 

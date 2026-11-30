@@ -2130,7 +2130,7 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-dispparam-40hz-command",
 	"qcom,mdss-dsi-dispparam-30hz-command",
 #ifdef MI_DISPLAY_MODIFY
-	"mi,mdss-dsi-dimmingon-command",
+	[DSI_CMD_SET_MI_DIMMINGON] = "mi,mdss-dsi-dimmingon-command",
 	"mi,mdss-dsi-dimmingoff-command",
 	"mi,mdss-dsi-hbm-on-command",
 	"mi,mdss-dsi-hbm-off-command",
@@ -2172,6 +2172,19 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-bl-on-commands",
 	"qcom,mdss-dsi-bl-off-commands",
 #endif
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_GREEN_500NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-green-500nit-em-cycle-16pulse-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_1000NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-1000nit-em-cycle-16pulse-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_110NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-110nit-em-cycle-16pulse-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_500NIT] = "mi,mdss-dsi-local-hbm-normal-white-500nit-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_500NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-500nit-em-cycle-16pulse-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_750NIT] = "mi,mdss-dsi-local-hbm-normal-white-750nit-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_750NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-750nit-em-cycle-16pulse-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_OFF_TO_HLPM] = "mi,mdss-dsi-local-hbm-off-to-hlpm-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_OFF_TO_LLPM] = "mi,mdss-dsi-local-hbm-off-to-llpm-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_1000NIT_GIROFF_PRE_READ] = "mi,mdss-dsi-local-hbm-white-1000nit-giroff-pre-read-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_1000NIT_GIRON_PRE_READ] = "mi,mdss-dsi-local-hbm-white-1000nit-giron-pre-read-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_110NIT_GIROFF_PRE_READ] = "mi,mdss-dsi-local-hbm-white-110nit-giroff-pre-read-command",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_110NIT_GIRON_PRE_READ] = "mi,mdss-dsi-local-hbm-white-110nit-giron-pre-read-command",
 };
 
 const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
@@ -2210,7 +2223,7 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-dispparam-40hz-command-state",
 	"qcom,mdss-dsi-dispparam-30hz-command-state",
 #ifdef MI_DISPLAY_MODIFY
-	"mi,mdss-dsi-dimmingon-command-state",
+	[DSI_CMD_SET_MI_DIMMINGON] = "mi,mdss-dsi-dimmingon-command-state",
 	"mi,mdss-dsi-dimmingoff-command-state",
 	"mi,mdss-dsi-hbm-on-command-state",
 	"mi,mdss-dsi-hbm-off-command-state",
@@ -2251,6 +2264,19 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-proximity-off-commands-state",
 	"qcom,mdss-dsi-bl-on-commands-state",
 	"qcom,mdss-dsi-bl-off-commands-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_GREEN_500NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-green-500nit-em-cycle-16pulse-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_1000NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-1000nit-em-cycle-16pulse-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_110NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-110nit-em-cycle-16pulse-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_500NIT] = "mi,mdss-dsi-local-hbm-normal-white-500nit-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_500NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-500nit-em-cycle-16pulse-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_750NIT] = "mi,mdss-dsi-local-hbm-normal-white-750nit-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_NORMAL_WHITE_750NIT_EM_CYCLE_16PULSE] = "mi,mdss-dsi-local-hbm-normal-white-750nit-em-cycle-16pulse-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_OFF_TO_HLPM] = "mi,mdss-dsi-local-hbm-off-to-hlpm-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_OFF_TO_LLPM] = "mi,mdss-dsi-local-hbm-off-to-llpm-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_1000NIT_GIROFF_PRE_READ] = "mi,mdss-dsi-local-hbm-white-1000nit-giroff-pre-read-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_1000NIT_GIRON_PRE_READ] = "mi,mdss-dsi-local-hbm-white-1000nit-giron-pre-read-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_110NIT_GIROFF_PRE_READ] = "mi,mdss-dsi-local-hbm-white-110nit-giroff-pre-read-command-state",
+	[DSI_CMD_SET_MI_LOCAL_HBM_WHITE_110NIT_GIRON_PRE_READ] = "mi,mdss-dsi-local-hbm-white-110nit-giron-pre-read-command-state",
 };
 
 const char *cmd_set_update_map[DSI_CMD_UPDATE_MAX] = {
@@ -2392,6 +2418,9 @@ static int dsi_panel_parse_cmd_sets_sub(struct dsi_panel_cmd_set *cmd,
 	const char *state;
 	u32 packet_count = 0;
 
+	if (!cmd_set_prop_map[type])
+		return -ENOTSUPP;
+
 	data = utils->get_property(utils->data, cmd_set_prop_map[type],
 			&length);
 	if (!data) {
@@ -2425,7 +2454,8 @@ static int dsi_panel_parse_cmd_sets_sub(struct dsi_panel_cmd_set *cmd,
 		goto error_free_mem;
 	}
 
-	state = utils->get_property(utils->data, cmd_set_state_map[type], NULL);
+	state = cmd_set_state_map[type] ?
+		utils->get_property(utils->data, cmd_set_state_map[type], NULL) : NULL;
 	if (!state || !strcmp(state, "dsi_lp_mode")) {
 		cmd->state = DSI_CMD_SET_STATE_LP;
 	} else if (!strcmp(state, "dsi_hs_mode")) {
