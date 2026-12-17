@@ -122,9 +122,27 @@ extern int fts_set_proximity_switch(int proximity_switch);
 extern int32_t g_priximity_enable;
 int g_priximity_data = -1;
 int32_t g_new_proximity_event_falg;
+/*
+ * With the TP proximity switch on, suspend used to return before the gesture
+ * firmware was loaded, so double tap to wake was never armed. When this is set
+ * and DT2W is enabled, suspend turns face detect off in the chip and arms the
+ * gesture instead (the gesture firmware has no face detect). The proximity
+ * request itself is kept, and resume loads the normal firmware and turns face
+ * detect on again.
+ * Not done when the TP reports a face (near) at suspend, so an in-call
+ * screen-off keeps its "moved away" event.
+ * Runtime: /sys/module/focaltech_spi/parameters/dt2w_over_proximity
+ */
+static bool dt2w_over_proximity = true;
+module_param(dt2w_over_proximity, bool, 0644);
+MODULE_PARM_DESC(dt2w_over_proximity, "Arm double tap to wake on suspend even if TP proximity is on");
 /* N19 code for HQ-354795 by liaoxianguo at 2024/1/24 start */
 int fts_gestures_status = 0;
 /* N19 code for HQ-354795 by liaoxianguo at 2024/1/24 end */
+/* The gesture firmware is what runs on the chip: resume must load the normal one. */
+static bool fts_gesture_fw_loaded;
+/* Face detect was turned off at suspend for DT2W while the request is still held. */
+static bool fts_prox_deferred;
 extern int fts_proc_node_init(void);
 extern void fts_proc_node_deinit(void);
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 end */
@@ -882,7 +900,9 @@ static int fts_read_touchdata_spi(struct fts_ts_data *ts_data, u8 *buf)
 
     mutex_lock(&input_dev->mutex);
 
-    if ((fts_check_proximity() != 0) && (ts_data->suspended == true) && (g_priximity_enable == 1)) {
+    /* The gesture firmware has no face detect, so its status register means nothing. */
+    if (!fts_gesture_fw_loaded && (fts_check_proximity() != 0) &&
+        (ts_data->suspended == true) && (g_priximity_enable == 1)) {
         mutex_unlock(&input_dev->mutex);
         return 1;
     }
@@ -2036,7 +2056,21 @@ static int fts_ts_suspend(struct device *dev)
 #endif
     fts_esdcheck_suspend(ts_data);
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
-    if (g_priximity_enable) {
+    /*
+     * g_priximity_data > 0 means the screen went off because the TP saw a face
+     * (an in-call screen-off): keep proximity then, or the screen would never
+     * come back. Otherwise the screen was turned off by the user or a timeout.
+     * The request stays set (g_priximity_enable) and only the chip is told to
+     * stop, so resume can turn face detect on again.
+     */
+    fts_prox_deferred = false;
+    if (g_priximity_enable && dt2w_over_proximity && ts_data->gesture_support &&
+        g_priximity_data <= 0) {
+        FTS_INFO("proximity on with DT2W, face detect off and arm gesture");
+        fts_write_reg(FTS_REG_FACE_DEC_MODE_EN, 0x00);
+        fts_prox_deferred = true;
+    }
+    if (g_priximity_enable && !fts_prox_deferred) {
         FTS_INFO("g_priximity_enable is %d can't suspend\n",g_priximity_enable);
         fts_release_all_finger();
         ts_data->suspended = true;
@@ -2045,6 +2079,7 @@ static int fts_ts_suspend(struct device *dev)
     }
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 end */
     if (ts_data->gesture_support) {
+        fts_gesture_fw_loaded = true;
         fts_gesture_suspend(ts_data);
 /* N19 code for HQ-354795 by liaoxianguo at 2024/1/24 start */
         fts_gestures_status = 1;
@@ -2076,6 +2111,7 @@ static int fts_ts_suspend(struct device *dev)
 static int fts_ts_resume(struct device *dev)
 {
     struct fts_ts_data *ts_data = fts_data;
+    bool was_deferred;
 
     FTS_FUNC_ENTER();
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
@@ -2091,6 +2127,8 @@ static int fts_ts_resume(struct device *dev)
     }
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 end */
     ts_data->suspended = false;
+    was_deferred = fts_prox_deferred;
+    fts_prox_deferred = false;
     fts_release_all_finger();
 	if (!fts_gestures_status) {
 		fts_irq_enable();
@@ -2103,8 +2141,15 @@ static int fts_ts_resume(struct device *dev)
         fts_reset_proc(200);
     }
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
-    if (!g_priximity_enable)
+    /*
+     * The gesture firmware has no face detect, and the request can come in
+     * while the screen is off, so load the normal one whenever the gesture
+     * one was loaded.
+     */
+    if (!g_priximity_enable || fts_gesture_fw_loaded) {
         fts_enter_normal_fw();
+        fts_gesture_fw_loaded = false;
+    }
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 end */
     fts_wait_tp_to_valid(INTERVAL_READ_REG_RESUME, TIMEOUT_READ_REG);
     fts_ex_mode_recovery(ts_data);
@@ -2120,6 +2165,8 @@ static int fts_ts_resume(struct device *dev)
 /* N19 code for HQ-354491 by p-luozhibin1 at 2023.1.22 start */
     fts_charger_mode_set();
     if(g_priximity_enable) {
+        if (was_deferred)
+            g_priximity_data = -1;  /* report the state again after the gap */
         fts_set_proximity_switch(1);
         fts_enable_irq_wake(false);
     }

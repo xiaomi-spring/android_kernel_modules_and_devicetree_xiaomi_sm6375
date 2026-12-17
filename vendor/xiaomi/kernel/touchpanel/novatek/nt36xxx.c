@@ -105,6 +105,27 @@ static char tp_version_info[128] = "";
 /* N19 code for HQ-355103 by liaoxianguo at 2023/12/21 end */
 /* N19 code for HQ-351921 by liaoxianguo at 2024/1/2 start */
 bool g_gesture_flag;
+/*
+ * DT2W vs TP proximity. Turning proximity on writes host command 0x85 to the
+ * chip even while the panel is suspended with the wakeup gesture armed (0x13).
+ * With this set, such a request is only recorded (g_priximity_enable) and is
+ * applied by the resume path, which already re-sends it. Nothing is changed for
+ * proximity that was on before the screen turned off, so an in-call screen-off
+ * keeps getting its "moved away" event.
+ * Runtime: /sys/module/nt36xxx_spi/parameters/dt2w_over_proximity
+ */
+bool dt2w_over_proximity = true;
+module_param(dt2w_over_proximity, bool, 0644);
+MODULE_PARM_DESC(dt2w_over_proximity, "Defer TP proximity requests made while the screen is off with double tap to wake armed");
+/*
+ * Pocket mode. Covering the panel in a pocket also looks like a double tap to
+ * the gesture engine, which woke the screen right after the near event. With
+ * this set, wake gestures are ignored while proximity is on and reports near.
+ * Runtime: /sys/module/nt36xxx_spi/parameters/dt2w_ignore_when_near
+ */
+static bool dt2w_ignore_when_near = true;
+module_param(dt2w_ignore_when_near, bool, 0644);
+MODULE_PARM_DESC(dt2w_ignore_when_near, "Ignore wakeup gestures while TP proximity reports near");
 #if IS_ENABLED(CONFIG_XIAOMI_TOUCH_NOTIFIER)
 	static struct xiaomi_touch_notify_data touch_gesture_data;
 #endif
@@ -186,6 +207,12 @@ const struct mtk_chip_config spi_ctrdata = {
 #endif
 
 static uint8_t bTouchIsAwake = 0;
+
+bool nvt_dt2w_blocks_proximity(void)
+{
+	return READ_ONCE(dt2w_over_proximity) && READ_ONCE(g_gesture_flag) &&
+	       !READ_ONCE(bTouchIsAwake);
+}
 static DEFINE_MUTEX(nvt_recovery_lock);
 static bool nvt_recovery_ready;
 
@@ -1145,6 +1172,13 @@ void nvt_ts_wakeup_gesture_report(uint8_t gesture_id, uint8_t *data)
 	}
 
 	NVT_LOG("gesture_id = %d\n", gesture_id);
+
+	if (READ_ONCE(dt2w_ignore_when_near) && g_priximity_enable &&
+	    g_priximity_data > 0) {
+		NVT_LOG("proximity near (%d), ignore gesture %d\n",
+			g_priximity_data, gesture_id);
+		return;
+	}
 
 	switch (gesture_id) {
 	case GESTURE_WORD_C:

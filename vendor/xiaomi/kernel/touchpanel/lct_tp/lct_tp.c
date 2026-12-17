@@ -12,11 +12,14 @@
 #include <linux/spinlock.h>
 #include <linux/srcu.h>
 #include <linux/string.h>
+#include <linux/wait.h>
+#include <linux/atomic.h>
+#include <linux/moduleparam.h>
 #include "lct_tp.h"
 
 enum lct_id {
  LCT_SELFTEST, LCT_INFO, LCT_LOCKDOWN, LCT_WORK,
- LCT_PROX_DATA, LCT_PROX_SWITCH, LCT_GRIP, LCT_GESTURE, LCT_COUNT
+ LCT_PROX_DATA, LCT_PROX_SWITCH, LCT_GRIP, LCT_GESTURE, LCT_POCKET, LCT_COUNT
 };
 union lct_callback {
  tp_selftest_callback_t selftest;
@@ -53,9 +56,42 @@ static struct lct_node nodes[LCT_COUNT] = {
  [LCT_PROX_SWITCH] = { .name = "tp_proximity_switch", .mode = 0666 },
  [LCT_GRIP] = { .name = "tp_grip_area", .mode = 0666 },
  [LCT_GESTURE] = { .name = "tp_gesture", .mode = 0444 },
+ [LCT_POCKET] = { .name = "tp_pocket_proximity", .mode = 0666 },
 };
 DEFINE_STATIC_SRCU(lct_callback_readers);
 static const struct proc_ops lct_proc_ops;
+
+/*
+ * tp_pocket_proximity: touch proximity for pocket detection that does not go
+ * through the sensors DSP.  The DSP's virtual proximity sensor polls
+ * tp_proximity_data about 35 times a second for as long as it is registered,
+ * and every poll is a wakeup, so a registered listener keeps the phone out of
+ * suspend.  The touch controller raises an interrupt on a near/far change, so
+ * this node lets the framework wait for that instead.
+ *
+ *   write 1/0  ask for touch proximity on/off.  It is ORed with what the DSP
+ *              asks for through tp_proximity_switch, so neither side can
+ *              switch the other one's request off.
+ *   read       the current proximity value ("1" near, "0" far, "-1" when not
+ *              requested).  A repeat read on the same open file sleeps until
+ *              the value changes, the request is withdrawn, or the timeout
+ *              below expires.  The sleep holds no wakeup source.
+ *
+ * Switch state is read and written under the switch node's operation_lock.
+ */
+static unsigned int pocket_wait_ms = 60000;
+module_param(pocket_wait_ms, uint, 0644);
+MODULE_PARM_DESC(pocket_wait_ms, "Longest sleep of one tp_pocket_proximity read, in ms");
+static atomic_t prox_seq = ATOMIC_INIT(0);
+static DECLARE_WAIT_QUEUE_HEAD(prox_wq);
+static bool dsp_req;	/* tp_proximity_switch wants proximity on */
+static bool pocket_req;	/* tp_pocket_proximity wants proximity on */
+
+static void lct_prox_changed(void)
+{
+ atomic_inc(&prox_seq);
+ wake_up_all(&prox_wq);
+}
 
 static void lct_update_text(struct lct_node *node, const char *text)
 {
@@ -104,6 +140,7 @@ static void lct_unregister(enum lct_id id)
  struct lct_node *node = &nodes[id];
  mutex_lock(&node->registration_lock);
  WRITE_ONCE(node->active, false);
+ wake_up_all(&prox_wq);
  /* No buffer/operation lock held: the controller callback may publish state. */
  if (node->pde) {
   proc_remove(node->pde);
@@ -113,6 +150,47 @@ static void lct_unregister(enum lct_id id)
  memset(&node->callback, 0, sizeof(node->callback));
  node->selftest_pending = false;
  mutex_unlock(&node->registration_lock);
+}
+
+static int lct_proc_open(struct inode *inode, struct file *file)
+{
+ /* Nothing seen yet: the first read returns at once. */
+ file->private_data = (void *)(long)(atomic_read(&prox_seq) - 1);
+ return 0;
+}
+
+static ssize_t lct_pocket_read(struct file *file, char __user *buf, size_t count,
+          loff_t *pos)
+{
+ struct lct_node *node = &nodes[LCT_POCKET];
+ unsigned int wait_ms = READ_ONCE(pocket_wait_ms);
+ int seen = (int)(long)file->private_data;
+ char result[16];
+ loff_t zero = 0;
+ int value;
+
+ /* Nothing requested: a plain one-record file, so cat and friends see EOF. */
+ if (!READ_ONCE(pocket_req)) {
+  if (*pos)
+   return 0;
+  return simple_read_from_buffer(buf, count, pos, "-1\n", 3);
+ }
+ /* Sleep with no lock held: unregister and writers must not wait for us. */
+ if (wait_ms && atomic_read(&prox_seq) == seen) {
+  long left = wait_event_interruptible_timeout(prox_wq,
+    atomic_read(&prox_seq) != seen || !READ_ONCE(pocket_req) ||
+    !READ_ONCE(node->active), msecs_to_jiffies(wait_ms));
+
+  if (left < 0)
+   return left;
+ }
+ if (!READ_ONCE(node->active))
+  return -ENODEV;
+ file->private_data = (void *)(long)atomic_read(&prox_seq);
+ value = READ_ONCE(pocket_req) ? READ_ONCE(nodes[LCT_PROX_DATA].value) : -1;
+ /* While requested, every read is a fresh record, so callers need not rewind. */
+ return simple_read_from_buffer(buf, count, &zero, result,
+   scnprintf(result, sizeof(result), "%d\n", value));
 }
 
 static ssize_t lct_proc_read(struct file *file, char __user *buf,
@@ -133,6 +211,8 @@ static ssize_t lct_proc_read(struct file *file, char __user *buf,
   return -EINVAL;
  if (!count)
   return 0;
+ if (node->id == LCT_POCKET)
+  return lct_pocket_read(file, buf, count, pos);
  /* Each record ends at EOF; readers rewind before polling again. */
  if (*pos)
   return 0;
@@ -264,6 +344,31 @@ static ssize_t lct_proc_write(struct file *file, const char __user *buf,
   ret = -EINVAL;
   goto out;
  }
+ if (node->id == LCT_POCKET) {
+  struct lct_node *sw = &nodes[LCT_PROX_SWITCH];
+  bool want = !!number;
+
+  mutex_lock(&sw->operation_lock);
+  if (!READ_ONCE(sw->active)) {
+   ret = -ENODEV;
+  } else {
+   bool eff = want || dsp_req;
+
+   if (eff != !!READ_ONCE(sw->value)) {
+    toggle = READ_ONCE(sw->callback.toggle);
+    if (!toggle || toggle(eff) < 0)
+     ret = -EIO;
+    else
+     WRITE_ONCE(sw->value, eff);
+   }
+   if (!ret)
+    pocket_req = want;
+  }
+  mutex_unlock(&sw->operation_lock);
+  if (!ret)
+   lct_prox_changed();
+  goto out;
+ }
  if (node->id == LCT_PROX_DATA) {
   /* Binary verified: a valid numeric proc write acknowledges/reset data to 0. */
   WRITE_ONCE(node->value, 0);
@@ -274,6 +379,10 @@ static ssize_t lct_proc_write(struct file *file, const char __user *buf,
   goto out;
  }
  enable = !!number;
+ if (node->id == LCT_PROX_SWITCH) {
+  dsp_req = enable;
+  enable = dsp_req || pocket_req;
+ }
  if (enable != !!READ_ONCE(node->value)) {
   toggle = READ_ONCE(node->callback.toggle);
   if (!toggle || toggle(enable) < 0) {
@@ -293,6 +402,7 @@ out:
 }
 
 static const struct proc_ops lct_proc_ops = {
+ .proc_open = lct_proc_open,
  .proc_lseek = default_llseek,
  .proc_read = lct_proc_read,
  .proc_write = lct_proc_write,
@@ -372,7 +482,14 @@ void uninit_lct_tp_proximity_data(void) { lct_unregister(LCT_PROX_DATA); }
 EXPORT_SYMBOL(uninit_lct_tp_proximity_data);
 void set_lct_tp_proximity_data(int value)
 {
- if (READ_ONCE(nodes[LCT_PROX_DATA].active)) WRITE_ONCE(nodes[LCT_PROX_DATA].value, value);
+ struct lct_node *node = &nodes[LCT_PROX_DATA];
+
+ if (!READ_ONCE(node->active))
+  return;
+ if (READ_ONCE(node->value) != value) {
+  WRITE_ONCE(node->value, value);
+  lct_prox_changed();
+ }
 }
 EXPORT_SYMBOL(set_lct_tp_proximity_data);
 bool get_lct_tp_proximity_data_data(void)
@@ -384,10 +501,29 @@ EXPORT_SYMBOL(get_lct_tp_proximity_data_data);
 int init_lct_tp_proximity_switch(tp_proximity_switch_cb_t callback)
 {
  union lct_callback cb = { .toggle = callback };
- return callback ? lct_register(LCT_PROX_SWITCH, cb, 0, NULL) : -EINVAL;
+ union lct_callback none = { .toggle = NULL };
+ int ret;
+
+ if (!callback)
+  return -EINVAL;
+ ret = lct_register(LCT_PROX_SWITCH, cb, 0, NULL);
+ if (ret)
+  return ret;
+ dsp_req = false;
+ pocket_req = false;
+ /* Only controllers that can do touch proximity get the pocket node. */
+ if (lct_register(LCT_POCKET, none, 0, NULL))
+  pr_warn("lct_tp: tp_pocket_proximity not created\n");
+ return 0;
 }
 EXPORT_SYMBOL(init_lct_tp_proximity_switch);
-void uninit_lct_tp_proximity_switch(void) { lct_unregister(LCT_PROX_SWITCH); }
+void uninit_lct_tp_proximity_switch(void)
+{
+ lct_unregister(LCT_POCKET);
+ lct_unregister(LCT_PROX_SWITCH);
+ dsp_req = false;
+ pocket_req = false;
+}
 EXPORT_SYMBOL(uninit_lct_tp_proximity_switch);
 void set_lct_tp_proximity_switch_status(bool en)
 {

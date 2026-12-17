@@ -1244,10 +1244,19 @@ static const struct file_operations tp_data_dump_fops = {
 #endif
 /* N19 code for HQ-354561 by p-luozhibin1 at 2023.1.24 end */
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
+extern bool nvt_dt2w_blocks_proximity(void);
+
 int32_t nvt_set_proximity_switch(uint8_t proximity_switch)
 {
 	uint8_t buf[CMD_BUF_MAX] = {0};
 	int32_t ret = 0;
+
+	if (proximity_switch == 1 && nvt_dt2w_blocks_proximity()) {
+		/* resume re-sends the command when g_priximity_enable is set */
+		g_priximity_enable = 1;
+		NVT_LOG("screen off with DT2W armed, defer proximity on until resume\n");
+		return 0;
+	}
 
 	NVT_LOG("++\n");
 	NVT_LOG("set proximity switch: %d\n", proximity_switch);
